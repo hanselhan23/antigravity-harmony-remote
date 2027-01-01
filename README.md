@@ -15,6 +15,7 @@
   - 支持随时切回「上下工具栏」单手操作模式。
 - **手机端软键盘避让与防息屏**：启用 `KeyboardAvoidMode.RESIZE` 与 `WebKeyboardAvoidMode.RESIZE_CONTENT`，软键盘弹起时自动隐藏底栏与浮标；支持监控长任务期间保持屏幕常亮。
 - **Google 登录态与 OAuth 弹窗兼容**：标准移动/桌面 Chrome UA 切换、一/三方 Cookie 持久化、`onWindowNew` 内嵌授权弹窗、网页权限请求弹窗及详细网络错误诊断页。
+- **文件下载到手机与附件上传**：接入 `WebDownloadDelegate` + 鸿蒙 `DocumentViewPicker.save()`（支持 PPT/PPTX/PDF/图片等文件下载进度条并保存到手机「文件管理」，无需受限存储权限），并支持 `onShowFileSelector` 从手机选文件/图片上传到对话。
 - **鸿蒙分层桌面图标（`layered_image`）**：内置 1024×1024 深空背景层、透明前景层与启动页图标。
 
 ## 工程结构

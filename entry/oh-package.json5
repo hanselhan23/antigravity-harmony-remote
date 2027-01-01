@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Entry HAP module for Antigravity HarmonyOS Remote Control",
+  "main": "",
+  "author": "",
+  "license": "LicenseRef-MITNC-1.1",
+  "dependencies": {
+  }
+}

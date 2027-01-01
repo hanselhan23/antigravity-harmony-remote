@@ -1,0 +1,8 @@
+{
+  "modelVersion": "6.0.0",
+  "description": "HarmonyOS Remote Control client for Desktop Google Antigravity (ArkWeb + Native Enhancements).",
+  "dependencies": {
+  },
+  "devDependencies": {
+  }
+}

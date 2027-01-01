@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Antigravity Remote Control for HarmonyOS"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Remote control desktop Google Antigravity sessions"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Antigravity"
+    }
+  ]
+}

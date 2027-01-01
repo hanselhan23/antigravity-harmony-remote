@@ -377,6 +377,23 @@ struct Index {
     }
   }
 
+  private isTrustedPermissionOrigin(origin: string): boolean {
+    const host: string = PairingUrlParser.extractHost(origin).toLowerCase();
+    if (host.length === 0) {
+      return false;
+    }
+    if (host === 'antigravity.google.com' || host === 'antigravity.google' || host.endsWith('.antigravity.google.com')) {
+      return true;
+    }
+    for (let i = 0; i < this.devices.length; i++) {
+      const savedHost: string = PairingUrlParser.extractHost(this.devices[i].url).toLowerCase();
+      if (savedHost.length > 0 && savedHost === host) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private closePopupWeb(): void {
     this.showPopupWeb = false;
     this.pendingWindowHandler = null;
@@ -868,7 +885,7 @@ struct Index {
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .databaseAccess(true)
-        .mixedMode(MixedMode.Compatible)
+        .mixedMode(MixedMode.None)
         .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
         .darkMode(this.resolveWebDarkMode())
         .onControllerAttached(() => {
@@ -988,7 +1005,7 @@ struct Index {
             .zoomAccess(false)
             .overScrollMode(OverScrollMode.NEVER)
             .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_CONTENT)
-            .mixedMode(MixedMode.Compatible)
+            .mixedMode(MixedMode.None)
             .darkMode(this.resolveWebDarkMode())
             .forceDarkAccess(false)
             .onControllerAttached(() => {
@@ -1056,8 +1073,15 @@ struct Index {
               if (!event || !event.request) {
                 return;
               }
+              const origin: string = event.request.getOrigin();
+              if (!this.isTrustedPermissionOrigin(origin)) {
+                hilog.warn(DOMAIN, TAG, 'Denied web permission from untrusted origin: %{public}s', origin);
+                event.request.deny();
+                this.showToast('已自动拦截非受信任域名的网页权限请求');
+                return;
+              }
               this.pendingPermissionRequest = event.request;
-              this.permissionOrigin = event.request.getOrigin();
+              this.permissionOrigin = origin;
               this.permissionResources = event.request.getAccessibleResource().join(', ');
               this.showPermissionDialog = true;
             })

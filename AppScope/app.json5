@@ -1,7 +1,7 @@
 {
   "app": {
-    "bundleName": "com.antigravity.harmony.remote",
-    "vendor": "antigravity",
+    "bundleName": "io.github.hanselhan23.agremote",
+    "vendor": "hanselhan23",
     "versionCode": 1000000,
     "versionName": "1.0.0",
     "icon": "$media:layered_image",

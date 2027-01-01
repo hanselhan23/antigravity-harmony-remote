@@ -15,6 +15,7 @@ import {
 } from '../model/RemoteDevice';
 import { DeviceStore } from '../storage/DeviceStore';
 import { ScannerService, ScanPairingOutcome } from '../service/ScannerService';
+import { DownloadProgressInfo, FileTransferService } from '../service/FileTransferService';
 import {
   STORAGE_BOTTOM_AVOID_VP,
   STORAGE_IS_DARK,
@@ -36,6 +37,9 @@ struct Index {
   private popupController: webview.WebviewController = new webview.WebviewController();
   private pendingWindowHandler: ControllerHandler | null = null;
   private pendingPermissionRequest: PermissionRequest | null = null;
+  private activeDownloadItem: webview.WebDownloadItem | null = null;
+  private mainDownloadDelegate: webview.WebDownloadDelegate | null = null;
+  private popupDownloadDelegate: webview.WebDownloadDelegate | null = null;
   private webAttached: boolean = false;
   private lastBackPressTime: number = 0;
 
@@ -76,6 +80,13 @@ struct Index {
   @State private showPermissionDialog: boolean = false;
   @State private permissionOrigin: string = '';
   @State private permissionResources: string = '';
+
+  @State private showDownloadBanner: boolean = false;
+  @State private downloadPendingSave: boolean = false;
+  @State private downloadFileName: string = '';
+  @State private downloadTempPath: string = '';
+  @State private downloadPercent: number = 0;
+  @State private downloadSizeLabel: string = '';
 
   aboutToAppear(): void {
     const store: DeviceStore = DeviceStore.getInstance();
@@ -392,6 +403,98 @@ struct Index {
       }
     }
     return false;
+  }
+
+  private attachDownloadDelegate(controller: webview.WebviewController, isPopup: boolean): void {
+    const hostContext: common.Context | undefined = this.getUIContext().getHostContext();
+    if (!hostContext) {
+      return;
+    }
+    try {
+      const delegate: webview.WebDownloadDelegate = FileTransferService.createDownloadDelegate(
+        hostContext,
+        {
+          onProgress: (info: DownloadProgressInfo) => {
+            this.showDownloadBanner = true;
+            this.downloadPendingSave = false;
+            this.downloadFileName = info.fileName;
+            this.downloadTempPath = info.tempFilePath;
+            this.downloadPercent = info.percent;
+            if (info.totalBytes > 0) {
+              this.downloadSizeLabel =
+                `${FileTransferService.formatBytes(info.receivedBytes)} / ${FileTransferService.formatBytes(info.totalBytes)}`;
+            } else {
+              this.downloadSizeLabel = FileTransferService.formatBytes(info.receivedBytes);
+            }
+          },
+          onFinished: (tempPath: string, fileName: string) => {
+            this.showDownloadBanner = true;
+            this.downloadPendingSave = true;
+            this.downloadFileName = fileName;
+            this.downloadTempPath = tempPath;
+            this.downloadPercent = 100;
+            if (isPopup && this.showPopupWeb) {
+              this.closePopupWeb();
+            }
+            this.promptSaveDownloadedFile();
+          },
+          onFailed: (fileName: string, errorCode: number) => {
+            this.showDownloadBanner = false;
+            this.downloadPendingSave = false;
+            this.downloadTempPath = '';
+            this.showToast(`下载失败 (${fileName}, 错误码 ${errorCode})`);
+          }
+        },
+        (item: webview.WebDownloadItem | null) => {
+          this.activeDownloadItem = item;
+        }
+      );
+      if (isPopup) {
+        this.popupDownloadDelegate = delegate;
+      } else {
+        this.mainDownloadDelegate = delegate;
+      }
+      controller.setDownloadDelegate(delegate);
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'attachDownloadDelegate failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  private async promptSaveDownloadedFile(): Promise<void> {
+    const hostContext: common.Context | undefined = this.getUIContext().getHostContext();
+    if (!hostContext || this.downloadTempPath.length === 0) {
+      return;
+    }
+    const saved: boolean = await FileTransferService.saveTempFileToPhone(
+      hostContext,
+      this.downloadTempPath,
+      this.downloadFileName
+    );
+    if (saved) {
+      this.showDownloadBanner = false;
+      this.downloadPendingSave = false;
+      this.downloadTempPath = '';
+      this.showToast(`已保存到手机文件管理：${this.downloadFileName}`);
+    } else {
+      this.showToast('未选择保存位置，可点击顶部提示条继续保存');
+    }
+  }
+
+  private cancelOrDismissDownload(): void {
+    if (this.activeDownloadItem !== null) {
+      try {
+        this.activeDownloadItem.cancel();
+      } catch (_err) {
+        // Ignore cancel failure
+      }
+      this.activeDownloadItem = null;
+    }
+    if (this.downloadTempPath.length > 0) {
+      FileTransferService.cleanupTempFile(this.downloadTempPath);
+      this.downloadTempPath = '';
+    }
+    this.showDownloadBanner = false;
+    this.downloadPendingSave = false;
   }
 
   private closePopupWeb(): void {
@@ -891,6 +994,7 @@ struct Index {
         .onControllerAttached(() => {
           try {
             this.popupController.setCustomUserAgent(this.resolveUserAgent());
+            this.attachDownloadDelegate(this.popupController, true);
             if (this.pendingWindowHandler !== null) {
               this.pendingWindowHandler.setWebController(this.popupController);
               this.pendingWindowHandler = null;
@@ -978,6 +1082,71 @@ struct Index {
     .height('100%')
   }
 
+  @Builder
+  private buildDownloadBanner() {
+    Row({ space: 10 }) {
+      Column({ space: 4 }) {
+        Text(this.downloadPendingSave ? `已下载：${this.downloadFileName}` : `正在下载：${this.downloadFileName}`)
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary'))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+
+        if (this.downloadPendingSave) {
+          Text('点击右侧「保存到手机」写入文件管理')
+            .fontSize(11)
+            .fontColor($r('app.color.text_secondary'))
+            .width('100%')
+        } else {
+          Row({ space: 8 }) {
+            Progress({ value: this.downloadPercent, total: 100, type: ProgressType.Linear })
+              .layoutWeight(1)
+              .height(4)
+              .color($r('app.color.accent'))
+            Text(`${this.downloadPercent}%${this.downloadSizeLabel.length > 0 ? ` · ${this.downloadSizeLabel}` : ''}`)
+              .fontSize(11)
+              .fontColor($r('app.color.text_secondary'))
+          }
+          .width('100%')
+        }
+      }
+      .layoutWeight(1)
+
+      if (this.downloadPendingSave) {
+        Button('保存到手机')
+          .type(ButtonType.Normal)
+          .height(32)
+          .padding({ left: 10, right: 10 })
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Color.White)
+          .backgroundColor($r('app.color.accent'))
+          .borderRadius(10)
+          .onClick(() => {
+            this.promptSaveDownloadedFile();
+          })
+      }
+
+      Button(this.downloadPendingSave ? '关闭' : '取消')
+        .type(ButtonType.Normal)
+        .height(32)
+        .padding({ left: 10, right: 10 })
+        .fontSize(12)
+        .fontColor($r('app.color.text_secondary'))
+        .backgroundColor($r('app.color.surface_subtle'))
+        .borderRadius(10)
+        .onClick(() => {
+          this.cancelOrDismissDownload();
+        })
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    .backgroundColor($r('app.color.surface_bg'))
+    .border({ width: { bottom: 0.5 }, color: $r('app.color.border_subtle') })
+  }
+
   build() {
     Stack({ alignContent: Alignment.End }) {
       Column() {
@@ -989,6 +1158,10 @@ struct Index {
             .width('100%')
             .height(this.topAvoidVp)
             .backgroundColor($r('app.color.surface_bg'))
+        }
+
+        if (this.showDownloadBanner) {
+          this.buildDownloadBanner()
         }
 
         Stack({ alignContent: Alignment.Center }) {
@@ -1015,9 +1188,22 @@ struct Index {
               } catch (err) {
                 hilog.warn(DOMAIN, TAG, 'setCustomUserAgent on attach failed: %{public}s', JSON.stringify(err));
               }
+              this.attachDownloadDelegate(this.webController, false);
               if (this.pendingDeepLinkUrl && this.pendingDeepLinkUrl.trim().length > 0) {
                 this.onPendingDeepLinkChanged();
               }
+            })
+            .onShowFileSelector((event) => {
+              if (!event) {
+                return false;
+              }
+              const hostContext: common.Context | undefined = this.getUIContext().getHostContext();
+              if (!hostContext) {
+                event.result.handleFileList([]);
+                return true;
+              }
+              FileTransferService.handleWebFileSelector(hostContext, event);
+              return true;
             })
             .onPageBegin((event) => {
               this.isLoading = true;

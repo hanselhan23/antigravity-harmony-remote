@@ -1,0 +1,17 @@
+.hvigor/
+build/
+entry/build/
+oh_modules/
+entry/oh_modules/
+local.properties
+build-profile.signing.local.json5
+.idea/
+*.log
+*.p12
+*.p7b
+*.cer
+*.csr
+*.hap
+*.hsp
+*.app
+.DS_Store

@@ -1,0 +1,12 @@
+{
+  "float": [
+    {
+      "name": "toolbar_height",
+      "value": "48vp"
+    },
+    {
+      "name": "card_radius",
+      "value": "16vp"
+    }
+  ]
+}

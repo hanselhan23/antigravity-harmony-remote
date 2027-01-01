@@ -1,6 +1,8 @@
-# Antigravity Remote for HarmonyOS
+# AG Remote for HarmonyOS
 
-面向 **HarmonyOS（API 26 / DevEco Studio 26.0.0）** 的 Google Antigravity 桌面端远程控制应用，采用 **ArkWeb 封装官方 Remote Control 控制台 + 鸿蒙原生增强** 架构，专为鸿蒙手机单手操控与沉浸体验打磨。
+> **免责声明 / Disclaimer**：本项目为独立开发的**非官方第三方开源工具**，与 Google 或 Antigravity 官方团队无任何隶属、授权或背书关系。所有提及的品牌、产品名称及商标均归其各自所有者所有。本项目仅通过鸿蒙 ArkWeb 加载用户自行访问的网页控制台，不包含任何私有协议逆向、遥测或第三方中转服务，仅供个人学习与自编译使用。
+
+面向 **HarmonyOS（API 26 / DevEco Studio 26.0.0）** 的桌面端 Antigravity 远程控制辅助客户端，采用 **ArkWeb 封装官方 Remote Control Web 端 + 鸿蒙原生增强** 架构，专为鸿蒙手机单手操控与沉浸体验打磨。
 
 ## 核心特性
 
